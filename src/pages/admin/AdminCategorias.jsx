@@ -3,54 +3,47 @@ import { Link } from "react-router-dom";
 import CampoFormulario from "../../components/CampoFormulario.jsx";
 import { useProductos } from "../../context/ProductosContext.jsx";
 import { useToast } from "../../context/ToastContext.jsx";
-import { categoriasBase } from "../../data/productos.js";
 import { contarPorCategoria, formatearPrecio } from "../../utils/productos.js";
 
-function leerCategoriasAdmin() {
-    try {
-        const guardadas = JSON.parse(localStorage.getItem("categorias_almacen"));
-        return Array.isArray(guardadas) && guardadas.length > 0 ? guardadas : categoriasBase;
-    } catch {
-        return categoriasBase;
-    }
-}
-
-// Admin Categorias
+// Admin Categorias conectado a /api/v1/categorias (MySQL db_productos)
 export default function AdminCategorias() {
-    const { productos } = useProductos();
+    const { productos, categorias, crearCategoria, eliminarCategoria } = useProductos();
     const { mostrar } = useToast();
-    const [categorias, setCategorias] = useState(leerCategoriasAdmin);
     const [nuevaCategoria, setNuevaCategoria] = useState("");
     const [seleccionada, setSeleccionada] = useState(null);
+    const [guardando, setGuardando] = useState(false);
     const conteo = contarPorCategoria(productos);
 
-    function agregarCategoria(e) {
+    async function agregarCategoria(e) {
         e.preventDefault();
         const limpia = nuevaCategoria.trim();
         if (limpia.length < 3) {
             mostrar("El nombre de la categoría debe tener al menos 3 caracteres.", "danger");
             return;
         }
-        if (categorias.some((c) => c.toLowerCase() === limpia.toLowerCase())) {
-            mostrar("Esa categoría ya existe.", "warning");
-            return;
+        setGuardando(true);
+        try {
+            await crearCategoria(limpia);
+            setNuevaCategoria("");
+            mostrar("Categoría '" + limpia + "' agregada en la base de datos.");
+        } catch (err) {
+            mostrar(err.message || "Error al crear la categoría.", "danger");
+        } finally {
+            setGuardando(false);
         }
-        const actualizadas = [...categorias, limpia];
-        setCategorias(actualizadas);
-        localStorage.setItem("categorias_almacen", JSON.stringify(actualizadas));
-        setNuevaCategoria("");
-        mostrar("Categoría '" + limpia + "' agregada.");
     }
 
-    function eliminarCategoria(nombre) {
-        if ((conteo[nombre] || 0) > 0) {
+    async function borrarCategoria(cat) {
+        if ((conteo[cat.nombre] || 0) > 0) {
             mostrar("No puedes eliminar una categoría que tiene productos asociados.", "warning");
             return;
         }
-        const restantes = categorias.filter((c) => c !== nombre);
-        setCategorias(restantes);
-        localStorage.setItem("categorias_almacen", JSON.stringify(restantes));
-        mostrar("Categoría eliminada.", "warning");
+        try {
+            await eliminarCategoria(cat.id);
+            mostrar("Categoría eliminada.", "warning");
+        } catch (err) {
+            mostrar(err.message || "Error al eliminar la categoría.", "danger");
+        }
     }
 
     const productosDeCategoria = seleccionada ? productos.filter((p) => p.categoria === seleccionada) : [];
@@ -72,7 +65,9 @@ export default function AdminCategorias() {
                                 maxLength={50}
                                 placeholder="Ej: Lácteos, Panadería..."
                             />
-                            <button type="submit" className="btn btn-dark w-100">Guardar Categoría</button>
+                            <button type="submit" className="btn btn-dark w-100" disabled={guardando}>
+                                {guardando ? "Guardando..." : "Guardar Categoría"}
+                            </button>
                         </form>
                     </div>
                 </div>
@@ -84,18 +79,18 @@ export default function AdminCategorias() {
                                 <tr><th>Categoría</th><th className="text-end">Productos</th><th>Acciones</th></tr>
                             </thead>
                             <tbody>
-                                {categorias.map((nombre) => (
-                                    <tr key={nombre}>
-                                        <td className="fw-bold">{nombre}</td>
-                                        <td className="text-end">{conteo[nombre] || 0}</td>
+                                {categorias.map((cat) => (
+                                    <tr key={cat.id}>
+                                        <td className="fw-bold">{cat.nombre}</td>
+                                        <td className="text-end">{conteo[cat.nombre] || 0}</td>
                                         <td className="text-end text-nowrap">
-                                            <button type="button" className="btn btn-outline-primary btn-sm me-1" onClick={() => setSeleccionada(nombre)}>
+                                            <button type="button" className="btn btn-outline-primary btn-sm me-1" onClick={() => setSeleccionada(cat.nombre)}>
                                                 Ver detalle
                                             </button>
-                                            <Link to={"/categorias?cat=" + encodeURIComponent(nombre)} className="btn btn-outline-dark btn-sm me-1">
+                                            <Link to={"/categorias?cat=" + encodeURIComponent(cat.nombre)} className="btn btn-outline-dark btn-sm me-1">
                                                 Ver en tienda
                                             </Link>
-                                            <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => eliminarCategoria(nombre)}>
+                                            <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => borrarCategoria(cat)}>
                                                 Eliminar
                                             </button>
                                         </td>

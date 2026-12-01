@@ -1,9 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import CampoFormulario from "../../components/CampoFormulario.jsx";
 import { useProductos } from "../../context/ProductosContext.jsx";
 import { useToast } from "../../context/ToastContext.jsx";
-import { categoriasBase } from "../../data/productos.js";
 import { validarProducto } from "../../utils/productos.js";
 import { esStockCritico } from "../../utils/validaciones.js";
 
@@ -11,20 +10,31 @@ const vacio = { codigo: "", nombre: "", descripcion: "", precio: "", precioAnter
 
 function aFormulario(p) {
     return {
-        codigo: p.codigo, nombre: p.nombre, descripcion: p.descripcion, categoria: p.categoria,
-        precio: String(p.precio), precioAnterior: p.precioAnterior ? String(p.precioAnterior) : "",
-        stock: String(p.stock), stockCritico: p.stockCritico === undefined || p.stockCritico === null ? "" : String(p.stockCritico)
+        codigo: p.codigo || "", nombre: p.nombre || "", descripcion: p.descripcion || "", categoria: p.categoria || "",
+        precio: String(p.precio ?? ""), precioAnterior: p.precioAnterior ? String(p.precioAnterior) : "",
+        stock: String(p.stock ?? ""), stockCritico: p.stockCritico === undefined || p.stockCritico === null ? "" : String(p.stockCritico)
     };
 }
 
 export default function AdminProductoForm() {
     const { id } = useParams();
     const navegar = useNavigate();
-    const { productos, obtener, crear, actualizar } = useProductos();
+    const { productos, categorias, cargando, obtener, crear, actualizar } = useProductos();
     const { mostrar } = useToast();
     const existente = id ? obtener(id) : null;
     const [form, setForm] = useState(() => (existente ? aFormulario(existente) : vacio));
     const [intentado, setIntentado] = useState(false);
+    const [guardando, setGuardando] = useState(false);
+
+    useEffect(() => {
+        if (existente) {
+            setForm(aFormulario(existente));
+        }
+    }, [existente]);
+
+    if (cargando) {
+        return <div className="text-center py-4 text-muted">Cargando producto...</div>;
+    }
 
     if (id && !existente) {
         return (
@@ -35,12 +45,16 @@ export default function AdminProductoForm() {
         );
     }
 
+    const nombresCategorias = categorias.length > 0
+        ? categorias.map((c) => c.nombre)
+        : ["Abarrotes", "Bebidas", "Dulces", "Helados"];
+
     const errores = validarProducto(form, productos, existente ? existente.id : null);
     const cambiar = (campo) => (valor) => setForm({ ...form, [campo]: valor });
     const mensaje = (campo) => ((intentado || form[campo] !== "") && errores[campo] ? errores[campo] : "");
     const critico = esStockCritico(form.stock, form.stockCritico);
 
-    function guardar(e) {
+    async function guardar(e) {
         e.preventDefault();
         setIntentado(true);
         if (Object.keys(errores).length > 0) {
@@ -58,10 +72,20 @@ export default function AdminProductoForm() {
             stockCritico: form.stockCritico === "" ? 0 : Number(form.stockCritico),
             imagen: existente ? existente.imagen : "/Imagen/sin-imagen.svg"
         };
-        if (existente) actualizar({ ...datos, id: existente.id });
-        else crear(datos);
-        mostrar("Producto '" + datos.nombre + "' guardado correctamente.");
-        navegar("/admin/productos");
+        setGuardando(true);
+        try {
+            if (existente) {
+                await actualizar({ ...datos, id: existente.id });
+            } else {
+                await crear(datos);
+            }
+            mostrar("Producto '" + datos.nombre + "' guardado correctamente en la base de datos.");
+            navegar("/admin/productos");
+        } catch (err) {
+            mostrar(err.message || "Error al guardar el producto.", "danger");
+        } finally {
+            setGuardando(false);
+        }
     }
 
     return (
@@ -81,7 +105,7 @@ export default function AdminProductoForm() {
                 </div>
                 <CampoFormulario id="cat" etiqueta="Categoría:" componente="select" valor={form.categoria} onCambio={cambiar("categoria")} mensaje={mensaje("categoria")} esValido={false}>
                     <option value="">Seleccione</option>
-                    {categoriasBase.map((c) => <option key={c} value={c}>{c}</option>)}
+                    {nombresCategorias.map((c) => <option key={c} value={c}>{c}</option>)}
                 </CampoFormulario>
                 <div className="row">
                     <div className="col-12 col-md-6">
@@ -93,7 +117,9 @@ export default function AdminProductoForm() {
                 </div>
                 {critico && <div className="alert alert-warning" role="alert">⚠ Alerta: el stock alcanzó el nivel crítico definido.</div>}
                 <div className="d-grid gap-2 d-sm-flex">
-                    <button type="submit" className="btn btn-dark flex-fill">Guardar Producto</button>
+                    <button type="submit" className="btn btn-dark flex-fill" disabled={guardando}>
+                        {guardando ? "Guardando..." : "Guardar Producto"}
+                    </button>
                     <Link to="/admin/productos" className="btn btn-outline-secondary flex-fill">Cancelar</Link>
                 </div>
             </form>

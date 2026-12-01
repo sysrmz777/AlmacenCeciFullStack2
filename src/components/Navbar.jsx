@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
 import { useCarrito } from "../context/CarritoContext.jsx";
 import { useProductos } from "../context/ProductosContext.jsx";
-import { guardarSesion, obtenerSesion } from "../data/usuarios.js";
+import { useToast } from "../context/ToastContext.jsx";
 import { obtenerCategorias } from "../utils/productos.js";
 import MenuCategorias from "./MenuCategorias.jsx";
 
-// Navbar
+// Navbar Tienda
 const enlaces = [
     ["/", "Home"],
     ["/productos", "Productos"],
@@ -19,21 +20,17 @@ const enlaces = [
 export default function Navbar() {
     const [abierto, setAbierto] = useState(false);
     const [menuAbierto, setMenuAbierto] = useState(false);
-    const [sesion, setSesion] = useState(() => obtenerSesion());
+    const { usuario, esAdmin, esVendedor, cerrarSesion } = useAuth();
     const { cantidad } = useCarrito();
     const { productos } = useProductos();
+    const { mostrar } = useToast();
     const navegar = useNavigate();
     const cerrar = () => setAbierto(false);
 
-    useEffect(() => {
-        const actualizar = () => setSesion(obtenerSesion());
-        window.addEventListener("sesionActualizada", actualizar);
-        return () => window.removeEventListener("sesionActualizada", actualizar);
-    }, []);
-
-    function cerrarSesion() {
-        guardarSesion(null);
+    async function salir() {
+        await cerrarSesion();
         cerrar();
+        mostrar("Sesión cerrada correctamente.");
         navegar("/login");
     }
 
@@ -57,13 +54,18 @@ export default function Navbar() {
                             ))}
                         </ul>
                         <div className="d-flex flex-column flex-lg-row align-items-lg-center gap-2">
-                            {sesion && (sesion.tipo === 1 || sesion.tipo === 2) && (
-                                <Link className="btn btn-warning btn-sm" to="/admin" onClick={cerrar}>Admin</Link>
+                            {esAdmin && (
+                                <Link className="btn btn-warning btn-sm" to="/admin" onClick={cerrar}>Panel Admin</Link>
                             )}
-                            {sesion ? (
+                            {esVendedor && (
+                                <Link className="btn btn-warning btn-sm" to="/admin/productos" onClick={cerrar}>Panel Vendedor</Link>
+                            )}
+                            {usuario ? (
                                 <>
-                                    <span className="text-white small fw-bold px-1">Hola, {sesion.nombre}</span>
-                                    <button type="button" className="btn btn-outline-light btn-sm" onClick={cerrarSesion}>Cerrar Sesión</button>
+                                    <span className="text-white small fw-bold px-1">
+                                        Hola, {usuario.nombre} <span className="badge text-bg-light text-dark ms-1">{usuario.rol}</span>
+                                    </span>
+                                    <button type="button" className="btn btn-outline-light btn-sm" onClick={salir}>Cerrar Sesión</button>
                                 </>
                             ) : (
                                 <Link className="btn btn-outline-light btn-sm" to="/login" onClick={cerrar}>Iniciar Sesión</Link>

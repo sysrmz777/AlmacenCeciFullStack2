@@ -1,6 +1,7 @@
 import { Routes, Route } from "react-router-dom";
 import Layout from "./components/Layout.jsx";
 import LayoutAdmin from "./components/LayoutAdmin.jsx";
+import RutaProtegida from "./components/RutaProtegida.jsx";
 import Home from "./pages/Home.jsx";
 import Productos from "./pages/Productos.jsx";
 import DetalleProducto from "./pages/DetalleProducto.jsx";
@@ -20,6 +21,9 @@ import AdminProductos from "./pages/admin/AdminProductos.jsx";
 import AdminProductoForm from "./pages/admin/AdminProductoForm.jsx";
 import AdminCategorias from "./pages/admin/AdminCategorias.jsx";
 import AdminUsuarios from "./pages/admin/AdminUsuarios.jsx";
+import AdminPerfil from "./pages/admin/AdminPerfil.jsx";
+import AdminReportes from "./pages/admin/AdminReportes.jsx";
+import AdminOrdenes from "./pages/admin/AdminOrdenes.jsx";
 
 export default function App() {
     return (
@@ -41,12 +45,81 @@ export default function App() {
                 <Route path="*" element={<NoEncontrada />} />
             </Route>
             <Route element={<LayoutAdmin />}>
-                <Route path="/admin" element={<AdminDashboard />} />
-                <Route path="/admin/productos" element={<AdminProductos />} />
-                <Route path="/admin/productos/nuevo" element={<AdminProductoForm />} />
-                <Route path="/admin/productos/:id/editar" element={<AdminProductoForm />} />
-                <Route path="/admin/categorias" element={<AdminCategorias />} />
-                <Route path="/admin/usuarios" element={<AdminUsuarios />} />
+                {/* Dashboard: solo ADMINISTRADOR (Vendedor es redirigido a su vista de productos) */}
+                <Route
+                    path="/admin"
+                    element={
+                        <RutaProtegida rolesPermitidos={["ADMINISTRADOR"]} redirigirVendedorA="/admin/productos">
+                            <AdminDashboard />
+                        </RutaProtegida>
+                    }
+                />
+                {/* Productos y Órdenes: accesibles a ADMINISTRADOR y VENDEDOR (solo lectura para Vendedor) */}
+                <Route
+                    path="/admin/productos"
+                    element={
+                        <RutaProtegida rolesPermitidos={["ADMINISTRADOR", "VENDEDOR", "TRABAJADOR"]}>
+                            <AdminProductos />
+                        </RutaProtegida>
+                    }
+                />
+                <Route
+                    path="/admin/ordenes"
+                    element={
+                        <RutaProtegida rolesPermitidos={["ADMINISTRADOR", "VENDEDOR", "TRABAJADOR"]}>
+                            <AdminOrdenes />
+                        </RutaProtegida>
+                    }
+                />
+                {/* Vistas exclusivas de ADMINISTRADOR */}
+                <Route
+                    path="/admin/productos/nuevo"
+                    element={
+                        <RutaProtegida rolesPermitidos={["ADMINISTRADOR"]}>
+                            <AdminProductoForm />
+                        </RutaProtegida>
+                    }
+                />
+                <Route
+                    path="/admin/productos/:id/editar"
+                    element={
+                        <RutaProtegida rolesPermitidos={["ADMINISTRADOR"]}>
+                            <AdminProductoForm />
+                        </RutaProtegida>
+                    }
+                />
+                <Route
+                    path="/admin/categorias"
+                    element={
+                        <RutaProtegida rolesPermitidos={["ADMINISTRADOR"]}>
+                            <AdminCategorias />
+                        </RutaProtegida>
+                    }
+                />
+                <Route
+                    path="/admin/usuarios"
+                    element={
+                        <RutaProtegida rolesPermitidos={["ADMINISTRADOR"]}>
+                            <AdminUsuarios />
+                        </RutaProtegida>
+                    }
+                />
+                <Route
+                    path="/admin/reportes"
+                    element={
+                        <RutaProtegida rolesPermitidos={["ADMINISTRADOR"]}>
+                            <AdminReportes />
+                        </RutaProtegida>
+                    }
+                />
+                <Route
+                    path="/admin/perfil"
+                    element={
+                        <RutaProtegida rolesPermitidos={["ADMINISTRADOR"]}>
+                            <AdminPerfil />
+                        </RutaProtegida>
+                    }
+                />
             </Route>
         </Routes>
     );

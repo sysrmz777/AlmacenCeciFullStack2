@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import Migas from "../components/Migas.jsx";
 import ProductoCard from "../components/ProductoCard.jsx";
 import { useCarrito } from "../context/CarritoContext.jsx";
@@ -9,11 +9,16 @@ import { estadoStock, formatearPrecio, obtenerRelacionados, porcentajeDescuento 
 
 export default function DetalleProducto() {
     const { id } = useParams();
-    const { productos, obtener } = useProductos();
+    const { productos, cargando, obtener } = useProductos();
     const { agregar } = useCarrito();
     const { mostrar } = useToast();
+    const navegar = useNavigate();
     const [cantidad, setCantidad] = useState(1);
     const producto = obtener(id);
+
+    if (cargando) {
+        return <div className="text-center py-5 text-muted">Cargando detalle del producto...</div>;
+    }
 
     if (!producto) {
         return (
@@ -32,9 +37,22 @@ export default function DetalleProducto() {
         setCantidad((actual) => Math.min(maximo, Math.max(1, actual + delta)));
     }
 
+    async function agregarConFeedback(prod, cant = 1) {
+        try {
+            const res = await agregar(prod, cant);
+            if (res && res.requiereLogin) {
+                mostrar("Inicia sesión para agregar productos a tu carrito.", "warning");
+                navegar("/login");
+                return;
+            }
+            mostrar(cant + " x '" + prod.nombre + "' añadido al carrito.");
+        } catch (err) {
+            mostrar(err.message || "Error al guardar en el carrito.", "danger");
+        }
+    }
+
     function manejarAgregar() {
-        agregar(producto, cantidad);
-        mostrar(cantidad + " x '" + producto.nombre + "' añadido al carrito.");
+        agregarConFeedback(producto, cantidad);
     }
 
     return (
@@ -72,7 +90,7 @@ export default function DetalleProducto() {
                     <h3 className="h4 texto-cecilia mb-3">Productos relacionados</h3>
                     <div className="row g-4">
                         {obtenerRelacionados(productos, producto).map((relacionado) => (
-                            <ProductoCard key={relacionado.id} producto={relacionado} onAgregar={(p) => { agregar(p); mostrar("'" + p.nombre + "' añadido al carrito."); }} />
+                            <ProductoCard key={relacionado.id} producto={relacionado} onAgregar={(p) => agregarConFeedback(p, 1)} />
                         ))}
                     </div>
                 </section>

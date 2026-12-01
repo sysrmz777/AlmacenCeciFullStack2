@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import CampoFormulario from "../components/CampoFormulario.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
-import { autenticarUsuario, guardarSesion, obtenerUsuarios } from "../data/usuarios.js";
 import { validarCorreo, validarPassword } from "../utils/validaciones.js";
 
 // Login
@@ -10,38 +10,42 @@ export default function Login() {
     const [correo, setCorreo] = useState("");
     const [password, setPassword] = useState("");
     const [intentado, setIntentado] = useState(false);
+    const [enviando, setEnviando] = useState(false);
     const navegar = useNavigate();
+    const { iniciarSesion } = useAuth();
     const { mostrar } = useToast();
 
     const resCorreo = validarCorreo(correo);
     const resPassword = validarPassword(password);
 
-    function enviar(e) {
+    function redirigirPorRol(usuario) {
+        const rol = String(usuario.rol || "").toUpperCase();
+        if (rol === "ADMINISTRADOR") {
+            navegar("/admin");
+        } else if (rol === "VENDEDOR" || rol === "TRABAJADOR") {
+            navegar("/admin/productos");
+        } else {
+            navegar("/");
+        }
+    }
+
+    async function enviar(e) {
         e.preventDefault();
         setIntentado(true);
         if (!resCorreo.valido || !resPassword.valido) {
             mostrar("Corrige los errores antes de ingresar.", "danger");
             return;
         }
-        const auth = autenticarUsuario(correo, password);
-        if (!auth.ok) {
-            mostrar(auth.mensaje, "danger");
-            return;
+        setEnviando(true);
+        try {
+            const res = await iniciarSesion(correo.trim(), password);
+            mostrar("¡Inicio de sesión exitoso! Bienvenido " + res.usuario.nombre + ".");
+            redirigirPorRol(res.usuario);
+        } catch (err) {
+            mostrar(err.message || "Credenciales inválidas.", "danger");
+        } finally {
+            setEnviando(false);
         }
-        mostrar("¡Inicio de sesión exitoso! Bienvenido " + auth.usuario.nombre + ".");
-        if (auth.usuario.tipo === 1 || auth.usuario.tipo === 2) {
-            navegar("/admin");
-        } else {
-            navegar("/");
-        }
-    }
-
-    function accesoRapido(tipoBuscado, rutaDestino) {
-        const lista = obtenerUsuarios();
-        const usuarioDemo = lista.find((u) => u.tipo === tipoBuscado) || lista[0];
-        guardarSesion(usuarioDemo);
-        mostrar("Sesión iniciada como " + usuarioDemo.nombre + ".");
-        navegar(rutaDestino);
     }
 
     return (
@@ -52,30 +56,19 @@ export default function Login() {
                 <form onSubmit={enviar}>
                     <CampoFormulario
                         id="correo" etiqueta="Correo Electrónico:" valor={correo} onCambio={setCorreo}
-                        maxLength={100} placeholder="alvaro.ramirez@duoc.cl o benja.mora@gmail.com"
+                        maxLength={100} placeholder="usuario@duoc.cl o usuario@gmail.com"
                         mensaje={correo !== "" || intentado ? resCorreo.mensaje : ""} esValido={resCorreo.valido}
                     />
                     <CampoFormulario
                         id="password" etiqueta="Contraseña (4 a 10 caracteres):" tipo="password" valor={password} onCambio={setPassword}
-                        maxLength={10} placeholder="admin o 1234"
+                        maxLength={10} placeholder="Ingresa tu contraseña"
                         mensaje={password !== "" || intentado ? resPassword.mensaje : ""} esValido={resPassword.valido}
                     />
-                    <button type="submit" className="btn btn-cecilia w-100">Ingresar</button>
+                    <button type="submit" className="btn btn-cecilia w-100" disabled={enviando}>
+                        {enviando ? "Ingresando..." : "Ingresar"}
+                    </button>
                     <p className="text-center mt-3 mb-0">¿No tienes una cuenta? <Link to="/registro">Regístrate aquí</Link></p>
                 </form>
-            </div>
-
-            <div className="card mt-3 mx-auto text-center bg-info" style={{ maxWidth: "500px" }}>
-                <div className="card-body">
-                    <h5 className="card-title">Acceso directo</h5>
-                    <p className="small mb-2">Credenciales demo: <strong>alvaro.ramirez@duoc.cl</strong> / clave: <strong>admin</strong></p>
-                    <button type="button" className="btn btn-danger btn-sm me-2" onClick={() => accesoRapido(3, "/productos")}>
-                        <strong>ENTRAR COMO CLIENTE</strong>
-                    </button>
-                    <button type="button" className="btn btn-dark btn-sm" onClick={() => accesoRapido(1, "/admin")}>
-                        <strong>ENTRAR COMO ADMINISTRADOR</strong>
-                    </button>
-                </div>
             </div>
         </div>
     );

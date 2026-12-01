@@ -1,40 +1,83 @@
-import { createContext, useContext, useEffect, useState } from "react";
-import { catalogoInicial } from "../data/productos.js";
-import { siguienteId } from "../utils/productos.js";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import {
+    apiActualizarProducto,
+    apiCrearCategoria,
+    apiCrearProducto,
+    apiEliminarCategoria,
+    apiEliminarProducto,
+    apiListarCategorias,
+    apiListarProductos
+} from "../services/api.js";
 
 const ProductosContext = createContext(null);
 
-function leerProductos() {
-    try {
-        const guardados = JSON.parse(localStorage.getItem("productos"));
-        if (!Array.isArray(guardados) || guardados.length === 0) return catalogoInicial;
-        const porId = new Map(catalogoInicial.map((p) => [p.id, p]));
-        return guardados.map((p) => {
-            const base = porId.get(p.id);
-            if (base && (!p.imagen || p.imagen === "/Imagen/sin-imagen.svg" || p.imagen.endsWith(".jng") || p.imagen.endsWith(".jnpng") || p.imagen === "/Imagen/fideos.jpg" || p.imagen === "/Imagen/agua.png")) {
-                return { ...p, imagen: base.imagen };
-            }
-            return p;
-        });
-    } catch {
-        return catalogoInicial;
-    }
-}
-
 export function ProductosProvider({ children }) {
-    const [productos, setProductos] = useState(leerProductos);
+    const [productos, setProductos] = useState([]);
+    const [categorias, setCategorias] = useState([]);
+    const [cargando, setCargando] = useState(true);
+    const [error, setError] = useState("");
+
+    const recargar = useCallback(async () => {
+        setCargando(true);
+        setError("");
+        try {
+            const [listaProds, listaCats] = await Promise.all([
+                apiListarProductos(),
+                apiListarCategorias()
+            ]);
+            setProductos(Array.isArray(listaProds) ? listaProds : []);
+            setCategorias(Array.isArray(listaCats) ? listaCats : []);
+        } catch (err) {
+            setError(err.message || "Error al cargar el catálogo desde el backend.");
+        } finally {
+            setCargando(false);
+        }
+    }, []);
 
     useEffect(() => {
-        localStorage.setItem("productos", JSON.stringify(productos));
-    }, [productos]);
+        recargar();
+    }, [recargar]);
+
+    async function crear(producto) {
+        const creado = await apiCrearProducto(producto);
+        await recargar();
+        return creado;
+    }
+
+    async function actualizar(producto) {
+        const actualizado = await apiActualizarProducto(producto.id, producto);
+        await recargar();
+        return actualizado;
+    }
+
+    async function eliminar(id) {
+        await apiEliminarProducto(id);
+        setProductos((actual) => actual.filter((p) => p.id !== id));
+    }
+
+    async function crearCategoria(nombre, descripcion = "") {
+        const creada = await apiCrearCategoria(nombre, descripcion);
+        await recargar();
+        return creada;
+    }
+
+    async function eliminarCategoria(id) {
+        await apiEliminarCategoria(id);
+        setCategorias((actual) => actual.filter((c) => c.id !== id));
+    }
 
     const valor = {
         productos,
-        obtener: (id) => productos.find((p) => p.id === Number(id)),
-        crear: (producto) => setProductos((actual) => [...actual, { ...producto, id: siguienteId(actual) }]),
-        actualizar: (producto) => setProductos((actual) => actual.map((p) => (p.id === producto.id ? producto : p))),
-        eliminar: (id) => setProductos((actual) => actual.filter((p) => p.id !== id)),
-        restaurar: () => setProductos(catalogoInicial)
+        categorias,
+        cargando,
+        error,
+        recargar,
+        obtener: (id) => productos.find((p) => Number(p.id) === Number(id)),
+        crear,
+        actualizar,
+        eliminar,
+        crearCategoria,
+        eliminarCategoria
     };
 
     return <ProductosContext.Provider value={valor}>{children}</ProductosContext.Provider>;

@@ -1,13 +1,20 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useProductos } from "../../context/ProductosContext.jsx";
-import { obtenerOrdenes, obtenerUsuarios, tiposUsuario } from "../../data/usuarios.js";
+import { tiposUsuario } from "../../data/usuarios.js";
+import { apiListarOrdenes, apiListarUsuarios } from "../../services/api.js";
 import { contarPorCategoria, estadoStock, formatearPrecio, obtenerOfertas } from "../../utils/productos.js";
 
-// Admin Reportes
+// Admin Reportes con datos en tiempo real desde MySQL (microservicios Productos, Ventas y Autenticación)
 export default function AdminReportes() {
     const { productos } = useProductos();
-    const ordenes = obtenerOrdenes();
-    const usuarios = obtenerUsuarios();
+    const [ordenes, setOrdenes] = useState([]);
+    const [usuarios, setUsuarios] = useState([]);
+
+    useEffect(() => {
+        apiListarOrdenes().then(setOrdenes).catch(() => setOrdenes([]));
+        apiListarUsuarios().then(setUsuarios).catch(() => setUsuarios([]));
+    }, []);
 
     const totalVentas = ordenes.reduce((suma, o) => suma + Number(o.total || 0), 0);
     const valorInventario = productos.reduce((suma, p) => suma + p.precio * p.stock, 0);
@@ -83,7 +90,7 @@ export default function AdminReportes() {
                         <h3 className="h5 texto-cecilia">Distribución de usuarios por rol</h3>
                         <ul className="list-group list-group-flush mb-3">
                             {Object.entries(tiposUsuario).map(([idTipo, nombreRol]) => {
-                                const cantidadRol = usuarios.filter((u) => u.tipo === Number(idTipo)).length;
+                                const cantidadRol = usuarios.filter((u) => Number(u.tipo) === Number(idTipo)).length;
                                 return (
                                     <li key={idTipo} className="list-group-item d-flex justify-content-between align-items-center">
                                         <span>{nombreRol}</span>

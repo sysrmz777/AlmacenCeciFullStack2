@@ -1,6 +1,7 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useProductos } from "../../context/ProductosContext.jsx";
-import { usuarios } from "../../data/usuarios.js";
+import { apiListarUsuarios } from "../../services/api.js";
 import { contarPorCategoria, estadoStock, formatearPrecio, obtenerOfertas } from "../../utils/productos.js";
 
 function Indicador({ titulo, valor }) {
@@ -16,6 +17,14 @@ function Indicador({ titulo, valor }) {
 
 export default function AdminDashboard() {
     const { productos } = useProductos();
+    const [totalUsuarios, setTotalUsuarios] = useState(0);
+
+    useEffect(() => {
+        apiListarUsuarios()
+            .then((lista) => setTotalUsuarios(Array.isArray(lista) ? lista.length : 0))
+            .catch(() => setTotalUsuarios(0));
+    }, []);
+
     const criticos = productos.filter((p) => estadoStock(p) !== "disponible");
     const porCategoria = contarPorCategoria(productos);
     const mayor = Math.max(...Object.values(porCategoria), 1);
@@ -28,7 +37,7 @@ export default function AdminDashboard() {
                 <Indicador titulo="Productos" valor={productos.length} />
                 <Indicador titulo="En oferta" valor={obtenerOfertas(productos).length} />
                 <Indicador titulo="Stock crítico" valor={criticos.length} />
-                <Indicador titulo="Usuarios" valor={usuarios.length} />
+                <Indicador titulo="Usuarios" valor={totalUsuarios} />
             </div>
 
             <div className="row g-4">
